@@ -1,21 +1,56 @@
 # Spelling Practice — a design document, not a working skill yet
 
 **Status: idea and architecture stage.** Part of the `*-practice`
-family, same shape as `ovos-skill-math-practice`: a recitation mode
-plus an interactive quiz mode. This one has a genuinely harder,
-central open question than the others - see below - worth surfacing
-prominently rather than glossing over.
+family. Originally drafted with its own bundled recitation logic, then
+split out to depend on a separate base skill for consistency with the
+rest of the family - and while doing that split, found something
+worth correcting for: **[`ovos-skill-spelling`](https://github.com/andlo/ovos-skill-spelling)
+already exists** on this account. It's real, published (PyPI, currently
+v0.2.6), Mycroft-AI-heritage (2018, Apache 2.0), and already supports
+nine languages including Danish. This is exactly the kind of duplicate
+this project has consistently checked for before building (speedtest,
+calculator, etc) - caught here mid-design rather than after building a
+redundant skill from scratch.
 
 ## The idea
 
-- **Recitation** - "how do you spell kartoffel" -> "kartoffel is
-  spelled k, a, r, t, o, f, f, e, l" - plain letter-by-letter
-  spelling, no interaction. Straightforward: this is TTS speaking
-  clearly-separated letters, the same solved territory as every other
-  recitation mode in this project family.
+- **Recitation is NOT this skill's job** - `ovos-skill-spelling`
+  already does "how do you spell kartoffel" / "hvordan staver man
+  kartoffel", in nine languages, today.
 - **Quiz** - the skill says a word, the user spells it back
   letter-by-letter, gets scored - same `get_response()`-based loop as
   `ovos-skill-math-practice`.
+
+## The dependency architecture - and an honest nuance the rest of the family doesn't have
+
+```python
+# requirements.txt
+ovos-skill-spelling>=0.2.6
+```
+
+Unlike `ovos-skill-morse-code`, `ovos-skill-nato-alphabet`,
+`ovos-skill-tuning-fork`, or `ovos-skill-convert` - all of which have
+real algorithmic complexity genuinely worth not duplicating (tone
+generation, timing math, a false-friend-audited alias table) -
+`ovos-skill-spelling`'s actual core logic is a single line
+(`'; '.join(word).upper()`), embedded directly inside its intent
+handler rather than exposed as a standalone importable function. That
+changes the calculus a bit:
+
+- Listing it as a dependency is still worth doing for documentation/
+  consistency purposes and to avoid maintaining two separate word-
+  splitting implementations that could drift.
+- But there's honestly very little duplication COST if this skill
+  just reimplements that one line itself instead of importing
+  `ovos-skill-spelling` as a hard dependency - unlike, say, avoiding
+  reimplementing `ovos-skill-convert`'s pint-based conversion math,
+  which would be real, meaningful duplication.
+- Worth a quick look at whether `ovos-skill-spelling`'s maintainers
+  (upstream, not just this fork) would take a small PR extracting that
+  line into a public function, if this skill does end up depending on
+  it formally - not blocking, just worth doing properly rather than
+  importing a private implementation detail from inside someone else's
+  intent handler.
 
 ## The central open question: can STT reliably hear individual letters?
 
@@ -74,23 +109,22 @@ this project consistently reviews before implementing, not guesses at.
 ## Example exercises
 
 ```
-"how do you spell kartoffel"
 "quiz me on spelling"
-"hvordan staver man kartoffel"
 "quiz mig i stavning"
 ```
 
 ## A realistic v1 scope
 
-1. Recitation mode only to start - it's the fully-solved half of this
-   idea, ships real value with zero open technical risk.
+1. `ovos-skill-spelling` (the recitation half) ships first - it's the
+   fully-solved part of this idea, zero open technical risk, and this
+   skill depends on it once it exists.
 2. A small, hand-picked word list (not the full 160k-word dictionary)
-   to prove the format before investing in frequency-based filtering
-   of the full dataset.
-3. Quiz mode deferred until the STT-letter-reliability question above
-   has been tested on real hardware - same discipline already applied
-   to `ovos-skill-language-practice`'s listening question rather than
-   shipping a grading feature on an unverified assumption.
+   to prove the quiz format before investing in frequency-based
+   filtering of the full dataset.
+3. Quiz mode itself deferred until the STT-letter-reliability question
+   above has been tested on real hardware - same discipline already
+   applied to `ovos-skill-language-practice`'s listening question
+   rather than shipping a grading feature on an unverified assumption.
 
 ## Category
 **Education**
